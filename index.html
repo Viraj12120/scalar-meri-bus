@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meri Bus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:1rem/1.55 system-ui,sans-serif}main{margin:0 auto;padding:2rem 1.25rem;max-width:38rem}h1{font-size:clamp(2.8rem,10vw,4.5rem);line-height:1;margin:1.25rem 0;letter-spacing:-.06em}nav{display:flex;flex-wrap:wrap;gap:.75rem 1.1rem;border-bottom:1px solid;padding-bottom:1rem}a{color:inherit;text-underline-offset:.2em}button,select,input{font:inherit;color:inherit;background:white;border:1px solid;padding:.65rem .8rem;min-height:44px;max-width:100%}button{cursor:pointer}button.primary{background:#111;color:#fff;width:100%;font-weight:650}button[disabled]{opacity:.55;cursor:default}:focus-visible{outline:3px solid black;outline-offset:4px}section{border-top:1px solid;margin-top:1.6rem;padding-top:1.25rem}output{display:block;font-size:1.35rem;min-height:4.4rem;margin:1rem 0}summary{cursor:pointer}form{margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap}label{display:block;margin-bottom:.45rem}p{max-width:52ch}[hidden]{display:none!important}
+</style>
+<main>
+<h1>Meri Bus</h1>
+<div id="app"></div>
+<section aria-label="Demo setup"><details><summary>Demo setup</summary>
+<nav aria-label="Demo pages"><a href="/">Rider</a><a href="?demo">Simulate buses</a><a href="?door=A">Door A speaker</a><a href="?door=B">Door B speaker</a></nav>
+</details></section>
+</main>
+<script>
+const app = document.querySelector('#app');
+const params = new URLSearchParams(location.search);
+const door = ['A', 'B'].includes(params.get('door')) ? params.get('door') : null;
+async function request(path, method = 'GET') {
+  const reply = await fetch(path, { method });
+  if (!reply.ok) throw new Error('Request failed');
+  return reply.json();
+}
+function watch(update, offline) {
+  async function poll() {
+    try { update(await request('/state')); }
+    catch { offline(); }
+    setTimeout(poll, 450);
+  }
+  poll();
+}
+function speaker() {
+  app.innerHTML = '<h2>Door ' + door + '</h2><button id="arm">Enable and test speaker</button><p role="status" id="doorStatus">Speaker waiting to be enabled.</p>';
+  let audio, previous, played = 0;
+  const status = document.querySelector('#doorStatus');
+  function tone() {
+    [660, 880].forEach((frequency, index) => {
+      const oscillator = audio.createOscillator(), volume = audio.createGain();
+      const start = audio.currentTime + index * .23;
+      oscillator.frequency.value = frequency;
+      volume.gain.setValueAtTime(.16, start);
+      volume.gain.exponentialRampToValueAtTime(.001, start + .2);
+      oscillator.connect(volume).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + .21);
+    });
+  }
+  document.querySelector('#arm').onclick = async event => {
+    audio ||= new AudioContext();
+    await audio.resume();
+    tone();
+    event.target.disabled = true;
+    status.textContent = 'Speaker ready.';
+  };
+  watch(buses => {
+    const bus = buses.find(item => item.id === door);
+    if (previous !== undefined && bus.chimes > previous && bus.open && audio?.state === 'running') {
+      tone();
+      status.textContent = 'Door ' + door + ' chimes played: ' + ++played;
+    }
+    previous = bus.chimes;
+  }, () => { previous = undefined; status.textContent = 'Connection lost.'; });
+}
+function controls() {
+  app.innerHTML = '<h2>Bus controls</h2><p>One simulated Delhi stop. Both buses use Demo 1 and travel in opposite directions.</p><button id="arrive">Bring both buses in</button> <button id="depart">Send both buses away</button><p role="status" id="busStatus"></p>';
+  const status = document.querySelector('#busStatus');
+  for (const id of ['arrive', 'depart']) document.getElementById(id).onclick = async () => {
+    try { await request('/' + id, 'POST'); } catch { status.textContent = 'Connection lost.'; }
+  };
+  watch(buses => {
+    const message = buses.map(bus => 'Bus ' + bus.id + ' · ' + bus.direction + ' · ' + (bus.open ? 'Door open' : 'Away')).join(' / ');
+    if (status.textContent !== message) status.textContent = message;
+  }, () => { status.textContent = 'Connection lost.'; });
+}
+function rider() {
+  app.innerHTML = `<p>Say where you want to go. Try “AIIMS Main Gate.”</p>
+  <div aria-label="Voice assistant">
+    <output id="status" aria-live="polite" aria-atomic="true">Where would you like to go?</output>
+    <button class="primary" id="listen">Start listening</button>
+    <p id="micStatus" role="status"></p>
+    <p id="heard"></p>
+  </div>
+  <section><details id="fallback"><summary>Use keyboard or dictation</summary>
+  <p>You can speak using your phone keyboard’s microphone, then tap Send.</p>
+  <form id="textForm"><div><label for="input">Type a reply</label><input id="input" autocomplete="off"></div><button style="align-self:end">Send</button></form>
+  <p>Demo destinations</p><button data-place="AIIMS Main Gate">AIIMS Main Gate</button> <button data-place="AIIMS Trauma Centre">AIIMS Trauma Centre</button>
+  </details></section>
+  <section><details><summary>Voice language</summary>
+    <label for="language">Speech language</label>
+    <select id="language"><option value="en-IN">Indian English / Hinglish</option><option value="hi-IN">Hindi / Hinglish</option></select>
+  </details></section>`;
+  const status = document.querySelector('#status'), button = document.querySelector('#listen');
+  const language = document.querySelector('#language'), heard = document.querySelector('#heard');
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const micStatus = document.querySelector('#micStatus');
+  const microphoneErrors = {
+    'not-allowed': 'Microphone blocked. Allow it in the browser site settings, then click Listen.',
+    'audio-capture': 'No microphone input is available. Check the Windows input device.',
+    network: 'The browser could not reach its speech service. Check your connection and try Chrome.',
+    'service-not-allowed': 'Speech recognition is blocked by this browser. Try Chrome on localhost.',
+    'language-not-supported': 'This speech language is unavailable. Try the other language option.'
+  };
+  if (!window.isSecureContext) {
+    button.hidden = true;
+    document.querySelector('#fallback').open = true;
+    micStatus.textContent = 'On this Wi-Fi link, use keyboard dictation. For hands-free voice, open the rider page at localhost on the computer running Meri Bus.';
+  }
+  let phase = 'start', pending, destination, active, misses = 0, voice = false, recognition, speaking = false;
+  let paused = false, promptId = 0;
+  const main = 'AIIMS Main Gate', trauma = 'AIIMS Trauma Centre';
+  const placeName = place => place === main ? 'एम्स मेन गेट' : 'एम्स ट्रॉमा सेंटर';
+  const questions = ['Where would you like to go?', 'आप कहाँ जाना चाहते हैं?'];
+  function say(english, hindi) {
+    const message = language.value === 'hi-IN' ? hindi : english;
+    status.textContent = message;
+    status.lang = language.value;
+    if (!window.speechSynthesis) return;
+    const id = ++promptId;
+    speaking = true;
+    recognition?.abort();
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = language.value;
+    utterance.onend = utterance.onerror = () => {
+      if (id !== promptId) return;
+      speaking = false;
+      if (voice) listen();
+    };
+    speechSynthesis.speak(utterance);
+  }
+  function unclear() {
+    if (++misses >= 2) {
+      document.querySelector('#fallback').open = true;
+      voice = false;
+      say('You can choose a destination under Text and destination controls, or select Listen to try again.', 'आप सूची से जगह चुन सकते हैं या फिर से बोल सकते हैं।');
+      return;
+    }
+    if (phase === 'confirm') say('Please say yes or tell me the correct destination.', 'हाँ कहें या सही जगह बताएं।');
+    else if (phase === 'ready') say('Please say play the chime.', 'कृपया कहें, दरवाज़े की घंटी बजाओ।');
+    else say('I missed the place name. Please say just the destination.', 'जगह का नाम सुनाई नहीं दिया। सिर्फ जगह का नाम बोलें।');
+  }
+  function listen() {
+    if (!Recognition || speaking || recognition) return;
+    const current = new Recognition();
+    recognition = current;
+    current.lang = language.value;
+    let reply, failure;
+    micStatus.textContent = 'Opening microphone…';
+    current.onaudiostart = () => { micStatus.textContent = 'Microphone is listening. Speak now.'; };
+    current.onspeechstart = () => { micStatus.textContent = 'Speech detected.'; };
+    current.onresult = event => { reply = event.results[0][0].transcript; };
+    current.onerror = event => { failure = event.error; };
+    current.onend = () => {
+      recognition = undefined;
+      button.textContent = paused ? 'Resume listening' : 'Listen';
+      micStatus.textContent = reply ? 'Voice received.' : '';
+      if (speaking) return;
+      if (failure === 'aborted') {
+        if (voice) listen();
+        return;
+      }
+      if (reply) handle(reply);
+      else if (failure && failure !== 'no-speech') {
+        voice = false;
+        document.querySelector('#fallback').open = true;
+        micStatus.textContent = microphoneErrors[failure] || 'Speech recognition error (' + failure + ').';
+        say('Microphone speech recognition is unavailable. Check permissions or use the text controls.', 'आवाज़ की पहचान उपलब्ध नहीं है। अनुमति जाँचें या टेक्स्ट विकल्प इस्तेमाल करें।');
+      } else if (['waiting', 'ready'].includes(phase) && voice) {
+        listen();
+      } else {
+        micStatus.textContent = 'No speech detected. Wait for “Speak now” before talking.';
+        unclear();
+      }
+    };
+    try { current.start(); button.textContent = 'Listening…'; }
+    catch {
+      recognition = undefined;
+      voice = false;
+      micStatus.textContent = 'Could not start the microphone. Check site permissions and click Listen again.';
+      document.querySelector('#fallback').open = true;
+    }
+  }
+  function propose(place) {
+    misses = 0;
+    pending = place;
+    phase = 'confirm';
+    say(place + '. Is that right?', placeName(place) + '। क्या यह सही है?');
+  }
+  async function handle(raw) {
+    heard.textContent = 'Heard: ' + raw;
+    const value = raw.toLowerCase().normalize('NFKC').trim();
+    const place = /trauma|ट्रॉमा|ट्रामा/.test(value) ? trauma : /main gate|मेन गेट|मुख्य द्वार/.test(value) ? main : null;
+    if (/^(?:please )?(?:stop(?: listening)?|pause listening|रुको|रुक जाओ|सुनना बंद करो|stop sunna)[.!,।\s]*$/.test(value)) {
+      voice = false;
+      paused = true;
+      recognition?.abort();
+      button.textContent = 'Resume listening';
+      return say('Listening stopped. Activate Resume listening to continue.', 'सुनना बंद है। जारी रखने के लिए फिर से सुनना शुरू करें।');
+    }
+    if (/\b(?:chime|bell|again|ghanti|bajao|phir)\b|play the time|घंटी|बजाओ|फिर/.test(value)) {
+      const bus = active;
+      misses = 0;
+      if (phase === 'confirm') return say('First, say yes to confirm ' + pending + '.', 'पहले जगह की पुष्टि के लिए हाँ कहें।');
+      if (phase !== 'ready' || !bus) {
+        if (destination) return say('I’m still waiting for your bus. I’ll tell you when the chime is ready.', 'आपकी बस का इंतज़ार है। घंटी तैयार होने पर बताऊँगा।');
+        phase = 'destination';
+        return say('Tell me your destination first.', 'पहले अपनी मंज़िल बताएं।');
+      }
+      try {
+        await request('/chime/' + bus + '?destination=' + encodeURIComponent(destination), 'POST');
+        misses = 0;
+        if (active === bus) say('Door chime requested. Say play it again to repeat.', 'दरवाज़े की घंटी का संकेत भेज दिया। दोबारा सुनने के लिए कहें, फिर से।');
+      } catch {
+        if (active === bus) {
+          active = null;
+          phase = 'waiting';
+          say('The bus door is unavailable. Please wait.', 'बस का दरवाज़ा उपलब्ध नहीं है। कृपया रुकें।');
+        }
+      }
+      return;
+    }
+    if (place) return propose(place);
+    if (phase === 'confirm' && /^(yes|yeah|haan|han|ha|हाँ|हां|जी)([\s.!।,]|$)/.test(value)) {
+      destination = pending;
+      active = null;
+      misses = 0;
+      phase = 'waiting';
+      return say('I’ll tell you when your bus arrives.', 'आपकी बस आने पर मैं बताऊँगा।');
+    }
+    if (/aiims|aims|एम्स|एमस/.test(value)) {
+      phase = 'destination';
+      misses = 0;
+      return say('AIIMS Main Gate or AIIMS Trauma Centre?', 'एम्स मेन गेट या एम्स ट्रॉमा सेंटर?');
+    }
+    if (phase === 'waiting') return say('I’m still waiting for your bus. Say stop listening to pause.', 'आपकी बस का इंतज़ार है। रोकने के लिए कहें, सुनना बंद करो।');
+    unclear();
+  }
+  button.onclick = () => {
+    const resuming = paused;
+    paused = false;
+    voice = Boolean(Recognition);
+    misses = 0;
+    if (!voice) {
+      micStatus.textContent = 'This browser does not expose speech recognition. Try Chrome on localhost.';
+      document.querySelector('#fallback').open = true;
+    }
+    if (phase === 'start') {
+      phase = 'destination';
+      say(...questions);
+    } else if (resuming && phase === 'ready') {
+      say('Your bus is here. Say play the chime.', 'आपकी बस आ गई है। कहें, घंटी बजाओ।');
+    } else listen();
+  };
+  document.querySelector('#textForm').onsubmit = event => {
+    event.preventDefault();
+    const input = document.querySelector('#input');
+    if (input.value.trim()) handle(input.value.trim());
+    input.value = '';
+  };
+  document.querySelectorAll('[data-place]').forEach(item => item.onclick = () => propose(item.dataset.place));
+  watch(buses => {
+    if (!['ready', 'waiting'].includes(phase)) return;
+    const match = buses.find(bus => bus.open && bus.stops.includes(destination));
+    if (match?.id === active || (!match && !active)) return;
+    active = match?.id || null;
+    phase = match ? 'ready' : 'waiting';
+    if (paused) return;
+    if (match) say('Your bus to ' + destination + ' has arrived. Say play the chime when you’re ready.', placeName(destination) + ' जाने वाली बस आ गई है। तैयार हों तो कहें, दरवाज़े की घंटी बजाओ।');
+    else say('That bus has left. I’ll tell you when the next one arrives.', 'वह बस चली गई। अगली बस आने पर मैं बताऊँगा।');
+  }, () => {
+    if (!active) return;
+    active = null;
+    phase = 'waiting';
+    say('The bus signal is unavailable. Please wait.', 'बस का संकेत नहीं मिल रहा। कृपया रुकें।');
+  });
+}
+if (door) speaker();
+else if (params.has('demo')) controls();
+else rider();
+</script>
+</html>
+

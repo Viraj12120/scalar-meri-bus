@@ -1,0 +1,5 @@
+services:
+  meri-bus:
+    build: .
+    ports:
+      - "8788:8080"
