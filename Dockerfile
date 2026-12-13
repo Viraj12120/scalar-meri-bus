@@ -1,3 +1,12 @@
+FROM node:22-bookworm-slim AS frontend-build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html vite.config.js styles.css voice.js ./
+COPY src ./src
+COPY public ./public
+RUN npm run build
+
 FROM node:22-bookworm-slim AS voice-base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -24,7 +33,9 @@ RUN python import_transit.py --download --zip /tmp/delhi-gtfs.zip \
 FROM voice-base
 COPY --from=recognition-data --chown=node:node /app/models/whisper-small /app/models/whisper-small
 COPY --from=transit-data --chown=node:node /app/data/transit.json /app/data/transit.json
-COPY --chown=node:node server.cjs transit.cjs boarding.cjs index.html styles.css app.js rider.js crew.js voice.js microphone.js voice_service.py ./
+COPY --from=frontend-build --chown=node:node /app/dist /app/dist
+COPY --from=frontend-build --chown=node:node /app/public /app/public
+COPY --chown=node:node server.cjs transit.cjs boarding.cjs voice_service.py ./
 USER node
 ENV PORT=8080
 EXPOSE 8080

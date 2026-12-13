@@ -9,3 +9,5 @@ models/whisper-small/*
 __pycache__
 *.pyc
 data
+node_modules
+dist

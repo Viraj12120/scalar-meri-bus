@@ -65,3 +65,5 @@ nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(
 #localCrewCode { margin-block: .35rem; }
 #localCrewCode summary { cursor: pointer; text-decoration: underline; min-height: 44px; align-content: center; }
 #codeValue { font-size: 1.22rem; font-weight: 700; letter-spacing: .08em; }
+
+#holdReply { touch-action: none; user-select: none; }

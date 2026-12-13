@@ -116,7 +116,7 @@ class LocalVoice {
     return this.transcribe(makeWave(blocks, this.audio.sampleRate), 'audio/wav', language, signal, onStatus);
   }
 
-  async recordReply(language, signal, onStatus, enableStop) {
+  async recordReply(language, signal, { onStatus, onRecording, onCaptured, held = false }) {
     const stream = await this.mediaStream(signal);
     signal.throwIfAborted();
     const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
@@ -140,11 +140,12 @@ class LocalVoice {
         reject(error);
         return;
       }
-      onStatus('Recording. Speak now, then select Done speaking.');
-      enableStop(stop);
+      onStatus(held ? 'Recording. Release to send.' : 'Recording. Speak now, then select Done speaking.');
+      onRecording(stop);
       deadline = setTimeout(stop, 7200);
     });
     signal.throwIfAborted();
+    onCaptured();
     if (!clip.size) return { text: '', captured: false };
     return this.transcribe(clip, clip.type || 'application/octet-stream', language, signal, onStatus);
   }
@@ -214,6 +215,20 @@ class LocalVoice {
     });
   }
 
+  cue(recording) {
+    if (this.audio?.state !== 'running') return;
+    const tone = this.audio.createOscillator();
+    const volume = this.audio.createGain();
+    const start = this.audio.currentTime;
+    tone.frequency.value = recording ? 700 : 450;
+    volume.gain.setValueAtTime(.075, start);
+    volume.gain.exponentialRampToValueAtTime(.001, start + .10);
+    tone.connect(volume).connect(this.audio.destination);
+    tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+    tone.start(start);
+    tone.stop(start + .11);
+  }
+
   async speak(text, language, signal) {
     if (this.audio?.state !== 'running') throw new Error('Audio playback is unavailable.');
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
@@ -239,4 +254,7 @@ class LocalVoice {
       source.disconnect();
     }
   }
+
 }
+
+export { LocalVoice };

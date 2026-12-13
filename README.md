@@ -7,7 +7,7 @@ In [IIT Delhi’s supervised OnBoard field trial](https://assistech.iitd.ac.in/T
 ## Start with Docker Desktop
 
 1. Open Docker Desktop and wait for the engine to start. Open a terminal in the Meri Bus folder.
-2. Build and start the app. The first build needs internet to download the published route feeds and the public voice models. Later runs can use the built image.
+2. Build and start the app. The first build needs internet to download the published route feeds and public voice models, and to install the React frontend dependencies. Later runs can use the built image.
 
        docker compose up --build -d
        docker compose logs --tail 20 meri-bus
@@ -23,18 +23,21 @@ To refresh the published dataset, change the value passed to `TRANSIT_REFRESH` s
 
 ## Rider flow
 
-1. Select **Start listening** on the laptop, allow microphone access and wait for **Listening locally**. The text form has the same stop search. If automatic listening misses you, select **Record one reply**, speak after recording starts, and select **Done speaking**. This sends one short recording to the same local Whisper model.
-2. Choose your city or say **Switch to Pune** or **Switch to Mumbai** while the app is asking for your boarding stop. Then say your current bus stop. Choose a search result by voice or tap it. For several matches, say **one**, **two** or **three** for the spoken choices. Give a more specific stop name if needed.
-3. Say your destination bus stop and select the result. You can search any stop in the loaded feed. The app shows the published direct routes in the correct direction. If useful, it proposes a journey with one change. A journey requiring multiple transfers, a private address or a place outside this feed needs another planner or a nearby named stop.
-4. For one change, wait for the first bus, then use **I’m at [stop]** or say **“At transfer stop”** only after reaching that stop. The app then watches for the second bus.
-5. When crew opens a matching boarding window, say **“Request boarding”** or **“Play the chime”**. The chime can be requested without acknowledgement. Say **“Stop listening”** to pause the mic without clearing the journey. When crew marks you as boarded, the rider page confirms success and stops watching for another bus on this leg. If a bus closes boarding or leaves before that confirmation, the app keeps your stops and watches for another bus.
+1. Open the rider in Chrome or Edge on the laptop. For in-app voice, allow microphone access, then hold **F8** or press and hold **Hold to speak**. Wait for the high tone, speak, and release. A lower tone confirms the recording ended.
+2. To dictate with Wispr Flow, focus the city or stop text field, start Wispr Flow using its own shortcut, speak, and submit the field. Wispr Flow is a separate dictation app; Meri Bus does not call a Wispr API. The in-app Whisper controls remain available as another option.
+3. Answer **Delhi**, **Pune**, or **Mumbai**, then give the name of the stop where you’ll board. Say **yes** for a single matching stop or its spoken number if the app offers several.
+4. Give your destination stop and choose the result. Listen to the readback of both stops, then say **yes** to start watching for a match. Say **no** to change your destination, **repeat** to hear the current prompt again, or **start over** to choose the city and stops again.
+5. If holding is difficult, use **Record one reply** then **Done speaking**, or use **Start listening** for automatic listening. City and stop buttons also work with a keyboard or screen reader.
+6. When crew opens boarding for a matching bus, ask to **request boarding** or **play the chime**. If a trip has one change, say **at transfer stop** after getting there. When crew confirms boarding, the app speaks the result and stops watching for another bus on that leg.
+
+For a physical button, use a compatible keyboard-emulating headset control, Bluetooth accessibility switch or keypad configured to send F8 key down while held and key up on release. Keep the rider tab in the foreground. Standard headset play/pause, volume and assistant actions are assigned by the operating system. [Browser media-control documentation](https://developer.mozilla.org/en-US/docs/Web/API/MediaSession/setActionHandler). Phone microphone capture needs trusted HTTPS.
 
 For a Delhi route-search check, try **Lakhhi Ram Park → Azadpur Terminal**. For a one-change check, try **Kashmere Gate City Bus Terminal → Hauz Khas**. Confirm the actual stop in each result list.
 
 ## Crew flow on a phone
 
 1. Connect your laptop and phone to the same trusted Wi-Fi or mobile hotspot. On Windows, run `ipconfig` and find the laptop’s current Wi-Fi **IPv4 Address**. Open `http://PC-IP:8788/?crew` on the phone with that address substituted for `PC-IP`. For a single-laptop rehearsal, open [Crew access](http://localhost:8788/?crew) in a separate tab. No Wi-Fi configuration changes are required.
-2. Open **Crew setup** beside a route on the rider page to carry over the boarding stop and direction. For a phone, open the same path with the laptop’s LAN IP in place of localhost. You can also choose the city and search for the rider’s boarding stop and route directly in Crew Access. A single result opens the confirmation form. If there are several results, choose the one that matches the bus’s operator and direction. Enter the actual registration or fleet number and the crew code. Select **Confirm and connect**.
+2. Open **Crew setup** beside a route on the rider page to carry over the boarding stop and direction. For a phone, open the same path with the laptop’s LAN IP in place of localhost. You can also choose the city and search for the rider’s boarding stop and route directly in Crew Access. Wispr Flow can dictate into the focused stop, route, or registration field. A single route result opens the confirmation form. If there are several results, choose the one that matches the bus’s operator and direction. Enter the actual registration or fleet number and the crew code. Select **Confirm and connect**.
 3. Enable the door speaker on the phone and use **Play test tone** to check it. Use one enabled page on the intended speaker for each vehicle. This phone does not need a microphone.
 4. When the bus is stationary and the door is open, select **Open boarding**. Crew can acknowledge the rider’s request and hear a chime only when the rider requests one for that vehicle. Once the rider is on the bus, select **Mark boarded** beside their request. Then select **Close boarding** when accepting riders ends and **Mark departure** when the bus leaves. Successful boarding stays recorded through departure. The window also expires after two minutes or when the crew page stops checking in.
 5. Acknowledgement means the crew saw the message. The crew remains responsible for boarding assistance, whether the bus waits, and the path to the door.
@@ -45,6 +48,8 @@ A laptop using `localhost` can request microphone access. Ordinary LAN HTTP work
 
 Use Node.js 22 and Python 3.11. Run these commands from the project folder in PowerShell.
 
+    npm ci
+    npm run build
     py -3.11 import_transit.py --download
     py -3.11 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r voice-requirements.txt
@@ -54,6 +59,8 @@ Use Node.js 22 and Python 3.11. Run these commands from the project folder in Po
     $env:PORT = '8788'
     node server.cjs
 
+For frontend development with Vite, keep `node server.cjs` running in one terminal and run `npm run dev` in another. Open the Vite URL it prints; API calls are proxied to port 8788.
+
 For an offline import, put the downloaded archives at `data/delhi-gtfs.zip`, `data/pune-gtfs.zip` and `data/mumbai-gtfs.zip`, then run `py -3.11 import_transit.py`. Use `--network delhi`, `--network pune` or `--network mumbai` to limit the import. Skip the virtual environment and model installation for a text-only rider flow. On Linux or macOS use `python3` for import and virtual environment creation, `.venv/bin/python` for the model commands, and `MERI_VOICE_PYTHON=".venv/bin/python" PORT=8788 node server.cjs` to start. Run Docker or Node on port 8788 one at a time.
 
 ## Data and voice
@@ -62,4 +69,4 @@ For an offline import, put the downloaded archives at `data/delhi-gtfs.zip`, `da
 - [Whisper Small](https://huggingface.co/Systran/faster-whisper-small) and [Kokoro ONNX](https://pypi.org/project/kokoro-onnx/) run on the local CPU. Choose Indian English, Hindi or Marathi speech. The Marathi setting gives English replies. Wait until the screen says **Listening locally** or **Recording** to speak, then check **Heard** and confirm the stop in the results. **No speech detected** means automatic capture did not find speech. **Audio reached Whisper** means audio was sent but recognition returned no clear text. The bigger recognition model adds roughly 486 MB to the first build.
 - Voice clips are sent to the app and processed in memory. Downloads are only required to install or refresh the data and models. Crew access is for a trusted LAN deployment. Ordinary LAN HTTP does not encrypt the crew session.
 
-Run `node --test round3.test.cjs` for local route, access, request and boarding-window regression tests.
+Run `npm test` for route, access, request, boarding-window and spoken-city matching tests. Run `npm run build` to build the React frontend.

@@ -3,16 +3,17 @@ const { randomBytes } = require('node:crypto');
 const { createBoarding } = require('./boarding.cjs');
 const { createTransit, loadTransit } = require('./transit.cjs');
 const fs = require('node:fs');
-const { join } = require('node:path');
+const { extname, join, resolve, sep } = require('node:path');
 
 const files = {
-  '/': ['text/html; charset=utf-8', 'index.html'],
-  '/crew.js': ['text/javascript; charset=utf-8', 'crew.js'],
-  '/app.js': ['text/javascript; charset=utf-8', 'app.js'],
-  '/rider.js': ['text/javascript; charset=utf-8', 'rider.js'],
-  '/voice.js': ['text/javascript; charset=utf-8', 'voice.js'],
-  '/microphone.js': ['text/javascript; charset=utf-8', 'microphone.js'],
-  '/styles.css': ['text/css; charset=utf-8', 'styles.css']
+  '/': ['text/html; charset=utf-8', 'dist/index.html'],
+  '/microphone.js': ['text/javascript; charset=utf-8', 'public/microphone.js']
+};
+const assetTypes = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2'
 };
 function voiceWorker() {
   const { spawn } = require('node:child_process');
@@ -102,6 +103,14 @@ function createServer(getVoicePort = () => undefined, transit = createTransit(),
         const [contentType, file] = files[path];
         const content = await fs.promises.readFile(join(__dirname, file));
         res.writeHead(200, { 'Content-Type': contentType });
+        return res.end(content);
+      }
+      if (req.method === 'GET' && path.startsWith('/assets/')) {
+        const assetRoot = resolve(__dirname, 'dist', 'assets');
+        const file = resolve(assetRoot, decodeURIComponent(path.slice('/assets/'.length)));
+        if (file !== assetRoot && !file.startsWith(assetRoot + sep)) return json(404, { error: 'Asset not found.' });
+        const content = await fs.promises.readFile(file);
+        res.writeHead(200, { 'Content-Type': assetTypes[extname(file)] || 'application/octet-stream' });
         return res.end(content);
       }
 

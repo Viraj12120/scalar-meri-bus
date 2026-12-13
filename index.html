@@ -5,25 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f5f2">
   <title>Meri Bus</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
-  <script src="/voice.js" defer></script>
-  <script src="/rider.js" defer></script>
-  <script src="/crew.js" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Meri Bus</h1>
-      <p>Find your bus by voice or text.</p>
-    </header>
-    <div id="app"></div>
-    <footer>
-      <nav aria-label="Meri Bus pages">
-        <a href="/" id="riderLink" hidden>Rider page</a>
-        <a href="/?crew" id="crewLink">Crew access</a>
-      </nav>
-    </footer>
-  </main>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
