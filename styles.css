@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light;
+  font: 1rem/1.55 system-ui, sans-serif;
+  color: #161616;
+  background: #f5f5f2;
+  --ink: #161616;
+  --muted: #4d4e4b;
+  --line: #deded8;
+}
+* { box-sizing: border-box; }
+main { width: min(100%, 42rem); margin-inline: auto; padding: clamp(1.2rem, 5vw, 3.6rem) clamp(1rem, 4vw, 2rem) 2rem; }
+header { margin-bottom: 1.5rem; }
+h1 { margin: 0; font-size: clamp(3.2rem, 10vw, 5.15rem); font-weight: 780; line-height: .98; letter-spacing: -.08em; }
+header p { margin: .65rem 0 0; color: var(--muted); }
+h2 { margin: 0; font-size: clamp(1.22rem, 4.5vw, 1.65rem); line-height: 1.22; letter-spacing: -.04em; }
+p { margin: .5rem 0; overflow-wrap: anywhere; }
+.card { background: white; border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(1rem, 4vw, 1.5rem); margin-block: .85rem; }
+.journey-top { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
+.trip { color: var(--muted); }
+.message { margin: .75rem 0; font-size: 1.04rem; font-weight: 550; }
+.message:empty, .hint:empty, p[role="status"]:empty { display: none; }
+.hint { font-size: .93rem; color: var(--muted); }
+button, input {
+  font: inherit; color: inherit; border: 1px solid #767775; background: white;
+  border-radius: .65rem; padding: .58rem .8rem; min-height: 46px;
+}
+button { cursor: pointer; font-weight: 650; }
+button:hover:not(:disabled) { background: #eeeee9; }
+button.primary {
+  border: 1px solid var(--ink); color: white; background: var(--ink); width: 100%;
+  min-height: 54px; font-weight: 700; margin-top: .9rem;
+}
+button.primary:hover:not(:disabled) { background: #353535; }
+button:disabled, button.primary:disabled { border-color: var(--line); background: #f2f2ef; color: #565653; cursor: default; }
+button.quiet { border: 0; padding-inline: .48rem; text-decoration: underline; text-underline-offset: .18em; flex-shrink: 0; }
+:focus-visible { outline: 3px solid #2556a0; outline-offset: 3px; }
+.actions, nav { display: flex; flex-wrap: wrap; gap: .6rem; }
+.actions { margin: .8rem 0 0; }
+.actions button { flex: 1 1 auto; }
+.actions #board, .actions #open { background: var(--ink); border-color: var(--ink); color: white; }
+.actions #board:disabled, .actions #open:disabled { background: #f2f2ef; color: #565653; border-color: var(--line); }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .55rem; margin-top: 1rem; }
+form label { grid-column: 1 / -1; font-weight: 650; }
+form input { width: 100%; min-width: 0; }
+form.stack { grid-template-columns: minmax(0, 1fr); }
+form.stack input { margin-bottom: .35rem; }
+.choices { display: grid; gap: .45rem; margin-top: .85rem; }
+.choices button { text-align: left; border-color: var(--line); padding-inline: .8rem; }
+.route-list ul { list-style: none; margin: .6rem 0; padding: 0; }
+.route-list li, .request-row { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.route-list li strong { min-width: 3.75rem; }
+.request-row { justify-content: space-between; }
+.request-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.languages { min-width: 0; border: 0; margin: 1rem 0 0; padding: 0; }
+.languages legend { font-weight: 700; padding: 0; }
+.languages label { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; margin-right: .8rem; }
+.languages input { width: 1.2rem; height: 1.2rem; min-height: auto; accent-color: var(--ink); }
+footer { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); text-underline-offset: .2em; margin-right: .6rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.network { margin-block: .7rem; }
+.route-list li a { margin-inline-start: auto; }
+#localCrewCode { margin-block: .35rem; }
+#localCrewCode summary { cursor: pointer; text-decoration: underline; min-height: 44px; align-content: center; }
+#codeValue { font-size: 1.22rem; font-weight: 700; letter-spacing: .08em; }

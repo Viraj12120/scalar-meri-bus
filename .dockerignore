@@ -1,0 +1,11 @@
+models/*
+!models/whisper-small/
+models/whisper-small/*
+!models/whisper-small/config.json
+!models/whisper-small/model.bin
+!models/whisper-small/tokenizer.json
+!models/whisper-small/vocabulary.txt
+.venv
+__pycache__
+*.pyc
+data

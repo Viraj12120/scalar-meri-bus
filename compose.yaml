@@ -1,5 +1,10 @@
 services:
   meri-bus:
     build: .
+    environment:
+      MERI_CREW_CODE: ${MERI_CREW_CODE:-}
+      MERI_CODE_BIND: 0.0.0.0
+      MERI_PUBLIC_PORT: 8788
     ports:
       - "8788:8080"
+      - "127.0.0.1:8789:8789"
