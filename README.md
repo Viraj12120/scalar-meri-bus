@@ -12,7 +12,7 @@ In [IIT Delhi’s supervised OnBoard field trial](https://assistech.iitd.ac.in/T
        docker compose up --build -d
        docker compose logs --tail 20 meri-bus
 
-3. Open the [rider page](http://localhost:8788/) on the laptop. Check that [transit status](http://localhost:8788/transit/status) and [voice status](http://localhost:8788/voice/status) each show `"ready": true`. The container maps host port 8788 to internal port 8080.
+3. Open the [rider page](http://localhost:8788/) on the laptop. Check that [transit status](http://localhost:8788/transit/status) shows `"ready": true`. [Voice status](http://localhost:8788/voice/status) must also be ready if you plan to use the in-app Whisper controls; Wispr Flow dictation into text fields does not depend on it. The container maps host port 8788 to internal port 8080.
 4. In Crew Access on the laptop, choose **Show crew access code** from the bus confirmation form. This uses a local-only listener on port 8789. You can also get the code from the startup logs. Share it only with participating crew. To use your own code, set `$env:MERI_CREW_CODE = 'your-code'` in PowerShell before running Compose. Use a strong private code and keep the app on a trusted network.
 5. Stop with `docker compose down`. Start a previously built image with `docker compose up -d`. A container restart clears crew registrations and active requests. It generates a new access code unless one was configured.
 
@@ -24,7 +24,7 @@ To refresh the published dataset, change the value passed to `TRANSIT_REFRESH` s
 ## Rider flow
 
 1. Open the rider in Chrome or Edge on the laptop. For in-app voice, allow microphone access, then hold **F8** or press and hold **Hold to speak**. Wait for the high tone, speak, and release. A lower tone confirms the recording ended.
-2. To dictate with Wispr Flow, focus the city or stop text field, start Wispr Flow using its own shortcut, speak, and submit the field. Wispr Flow is a separate dictation app; Meri Bus does not call a Wispr API. The in-app Whisper controls remain available as another option.
+2. To dictate with Wispr Flow, focus the city or stop text field, start Wispr Flow with its shortcut, speak, then select **Choose city** or **Find stop**. For example, dictate “Pune” into the city field. Wispr Flow is a separate dictation app that types into the focused field; Meri Bus does not call a Wispr API. In-app Whisper controls remain available as another option.
 3. Answer **Delhi**, **Pune**, or **Mumbai**, then give the name of the stop where you’ll board. Say **yes** for a single matching stop or its spoken number if the app offers several.
 4. Give your destination stop and choose the result. Listen to the readback of both stops, then say **yes** to start watching for a match. Say **no** to change your destination, **repeat** to hear the current prompt again, or **start over** to choose the city and stops again.
 5. If holding is difficult, use **Record one reply** then **Done speaking**, or use **Start listening** for automatic listening. City and stop buttons also work with a keyboard or screen reader.
@@ -46,7 +46,7 @@ A laptop using `localhost` can request microphone access. Ordinary LAN HTTP work
 
 ## Run without Docker on Windows
 
-Use Node.js 22 and Python 3.11. Run these commands from the project folder in PowerShell.
+Use Node.js 22.12 or later and Python 3.11. Run these commands from the project folder in PowerShell.
 
     npm ci
     npm run build
@@ -61,12 +61,12 @@ Use Node.js 22 and Python 3.11. Run these commands from the project folder in Po
 
 For frontend development with Vite, keep `node server.cjs` running in one terminal and run `npm run dev` in another. Open the Vite URL it prints; API calls are proxied to port 8788.
 
-For an offline import, put the downloaded archives at `data/delhi-gtfs.zip`, `data/pune-gtfs.zip` and `data/mumbai-gtfs.zip`, then run `py -3.11 import_transit.py`. Use `--network delhi`, `--network pune` or `--network mumbai` to limit the import. Skip the virtual environment and model installation for a text-only rider flow. On Linux or macOS use `python3` for import and virtual environment creation, `.venv/bin/python` for the model commands, and `MERI_VOICE_PYTHON=".venv/bin/python" PORT=8788 node server.cjs` to start. Run Docker or Node on port 8788 one at a time.
+For an offline import, put the downloaded archives at `data/delhi-gtfs.zip`, `data/pune-gtfs.zip` and `data/mumbai-gtfs.zip`, then run `py -3.11 import_transit.py`. Use `--network delhi`, `--network pune` or `--network mumbai` to limit the import. Skip the virtual environment and model installation if you plan to use Wispr Flow or typed text instead of in-app Whisper. On Linux or macOS use `python3` for import and virtual environment creation, `.venv/bin/python` for the model commands, and `MERI_VOICE_PYTHON=".venv/bin/python" PORT=8788 node server.cjs` to start. Run Docker or Node on port 8788 one at a time.
 
 ## Data and voice
 
 - The city GTFS feeds provide route coverage and stop order. The app does not predict arrivals, calculate transfer timing or use operator GPS. Crew reports operate within this Meri Bus instance and are not an integration with Delhi’s fleet. An eligible bus has a valid route serving the next stop and a current crew-opened boarding window.
-- [Whisper Small](https://huggingface.co/Systran/faster-whisper-small) and [Kokoro ONNX](https://pypi.org/project/kokoro-onnx/) run on the local CPU. Choose Indian English, Hindi or Marathi speech. The Marathi setting gives English replies. Wait until the screen says **Listening locally** or **Recording** to speak, then check **Heard** and confirm the stop in the results. **No speech detected** means automatic capture did not find speech. **Audio reached Whisper** means audio was sent but recognition returned no clear text. The bigger recognition model adds roughly 486 MB to the first build.
+- The in-app voice controls use [Whisper Small](https://huggingface.co/Systran/faster-whisper-small) for recognition and [Kokoro ONNX](https://pypi.org/project/kokoro-onnx/) for spoken replies on the local CPU. Choose Indian English, Hindi or Marathi speech; Marathi uses English replies. Wait until the screen says **Listening locally** or **Recording**, then check **Heard** and confirm the stop in the results. **No speech detected** means automatic capture did not find speech. **Audio reached Whisper** means audio was sent but recognition returned no clear text. The bundled Whisper Small weights add roughly 486 MB to the first build. Wispr Flow is an optional external dictation app for the city and stop text fields, not a model used by the app.
 - Voice clips are sent to the app and processed in memory. Downloads are only required to install or refresh the data and models. Crew access is for a trusted LAN deployment. Ordinary LAN HTTP does not encrypt the crew session.
 
 Run `npm test` for route, access, request, boarding-window and spoken-city matching tests. Run `npm run build` to build the React frontend.
